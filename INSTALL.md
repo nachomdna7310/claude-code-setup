@@ -16,6 +16,7 @@ claude plugin marketplace add DietrichGebert/ponytail
 claude plugin marketplace add ruvnet/ruflo
 claude plugin marketplace add nextlevelbuilder/ui-ux-pro-max-skill
 claude plugin marketplace add thedotmack/claude-mem
+claude plugin marketplace add cloudflare/skills
 ```
 
 | Marketplace | Link |
@@ -28,8 +29,9 @@ claude plugin marketplace add thedotmack/claude-mem
 | ruflo | https://github.com/ruvnet/ruflo |
 | ui-ux-pro-max | https://github.com/nextlevelbuilder/ui-ux-pro-max-skill |
 | claude-mem | https://github.com/thedotmack/claude-mem |
+| cloudflare | https://github.com/cloudflare/skills |
 
-## 2. Plugins instalados (26)
+## 2. Plugins instalados (27)
 
 ```bash
 # Oficiales de Anthropic
@@ -65,6 +67,7 @@ claude plugin install ponytail@ponytail
 claude plugin install ui-ux-pro-max@ui-ux-pro-max-skill
 claude plugin install ruflo-core@ruflo
 claude plugin install claude-mem@thedotmack
+claude plugin install cloudflare@cloudflare   # skills oficiales de Cloudflare (Workers, Wrangler, Zero Trust…)
 ```
 
 > **Ojo con ruflo:** instalar SOLO `ruflo-core`. Los sub-plugins `ruflo-neural-trader` y
@@ -72,7 +75,7 @@ claude plugin install claude-mem@thedotmack
 
 ## 3. Skills sueltas (~/.claude/skills/)
 
-**170 skills** están en la carpeta `skills/` de este repo. Copiar tal cual:
+**184 skills** están en la carpeta `skills/` de este repo. Copiar tal cual:
 
 ```bash
 mkdir -p ~/.claude/skills && cp -Rn skills/* ~/.claude/skills/
@@ -83,8 +86,11 @@ mkdir -p ~/.claude/skills && cp -Rn skills/* ~/.claude/skills/
 Incluye: game-dev completo (GDD, sprints, QA, release), diseño/animación
 (apple-design, animate, emil-design-eng, liquid-glass-design, shadcn-ui),
 backend/testing por lenguaje (Django, Spring Boot, Go, C++, Python, Swift),
-seguridad (security-review, security-audit, strix), research (deep-research,
-agent-reach, web-reader), graphify, ECC, y más.
+seguridad (security-review, security-audit, strix, security-bounty-hunter,
+skill-inspector, production-audit), diseño (taste-skill y familia, huashu-design,
+scroll-craft), ingeniería inversa (reverse-engineer, reverse-engineer-anything),
+research (deep-research, agent-reach, web-reader), graphify, ECC, y más.
+La lista completa con una línea por skill y su licencia está en el README.
 
 ### Skills que son repos git aparte (clonar, no copiar)
 
@@ -115,6 +121,11 @@ claude mcp add -s user playwright -- npx @playwright/mcp@latest
 claude mcp add -s user --transport http context7 https://mcp.context7.com/mcp
 # Firecrawl necesita TU PROPIA API key (https://firecrawl.dev)
 claude mcp add -s user firecrawl --env FIRECRAWL_API_KEY=TU_API_KEY -- npx -y firecrawl-mcp
+# rea (opcional): ingeniería inversa de binarios, apps y webs. Solo sobre software propio o con permiso.
+npm install -g rea-agents@6.5.0
+claude mcp add -s user rea -- rea mcp
+# Si usás Ghidra o JADX, agregá sus rutas al crear el MCP:
+#   -e GHIDRA_INSTALL_DIR=<RUTA_A_GHIDRA> -e JAVA_HOME=<RUTA_A_JAVA_21> -e REA_JADX_MCP_JAR=<RUTA_AL_JAR_DE_JADX_MCP>
 ```
 
 > `-s user` es obligatorio: sin eso los MCP quedan atados a la carpeta donde corriste
@@ -126,6 +137,7 @@ claude mcp add -s user firecrawl --env FIRECRAWL_API_KEY=TU_API_KEY -- npx -y fi
 | playwright-mcp | https://github.com/microsoft/playwright-mcp |
 | context7 | https://github.com/upstash/context7 |
 | firecrawl-mcp | https://github.com/firecrawl/firecrawl-mcp-server |
+| rea | https://github.com/morluto/rea |
 
 ## 5. Herramientas CLI
 

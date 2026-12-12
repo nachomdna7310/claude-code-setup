@@ -58,7 +58,8 @@
     "ponytail@ponytail": true,
     "ui-ux-pro-max@ui-ux-pro-max-skill": true,
     "ruflo-core@ruflo": true,
-    "claude-mem@thedotmack": true
+    "claude-mem@thedotmack": true,
+    "cloudflare@cloudflare": true
   },
   "extraKnownMarketplaces": {
     "anthropic-agent-skills": {
@@ -90,9 +91,16 @@
         "source": "github",
         "repo": "nextlevelbuilder/ui-ux-pro-max-skill"
       }
+    },
+    "cloudflare": {
+      "source": {
+        "source": "github",
+        "repo": "cloudflare/skills"
+      }
     }
   },
   "precomputeCompactionEnabled": true,
   "fileCheckpointingEnabled": true,
-  "agentPushNotifEnabled": true
+  "agentPushNotifEnabled": true,
+  "model": "opus"
 }
