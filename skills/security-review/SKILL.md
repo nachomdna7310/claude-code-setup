@@ -1,157 +1,158 @@
 ---
 name: security-review
-description: 在添加身份验证、处理用户输入、操作机密信息、创建 API 接口或实现支付/敏感功能时使用此技能。提供全面的安全自查清单和模式。
-origin: ECC
+description: Use this skill when adding authentication, handling user input, working with secrets, creating API endpoints, or implementing payment/sensitive features. Provides comprehensive security checklist and patterns.
+metadata:
+  origin: ECC
 ---
 
-# 安全审查技能（Security Review Skill）
+# Security Review Skill
 
-此技能（Skill）旨在确保所有代码遵循安全最佳实践，并识别潜在的漏洞。
+This skill ensures all code follows security best practices and identifies potential vulnerabilities.
 
-## 何时启用
+## When to Activate
 
-- 实现身份验证（Authentication）或授权（Authorization）时
-- 处理用户输入或文件上传时
-- 创建新的 API 接口（Endpoints）时
-- 操作机密（Secrets）或凭据（Credentials）时
-- 实现支付功能时
-- 存储或传输敏感数据时
-- 集成第三方 API 时
+- Implementing authentication or authorization
+- Handling user input or file uploads
+- Creating new API endpoints
+- Working with secrets or credentials
+- Implementing payment features
+- Storing or transmitting sensitive data
+- Integrating third-party APIs
 
-## 安全自查清单
+## Security Checklist
 
-### 1. 机密管理（Secrets Management）
+### 1. Secrets Management
 
-#### ❌ 严禁行为
+#### FAIL: NEVER Do This
 ```typescript
-const apiKey = "sk-proj-xxxxx"  // 硬编码机密
-const dbPassword = "password123" // 出现在源代码中
+const apiKey = "sk-proj-xxxxx"  // Hardcoded secret
+const dbPassword = "password123" // In source code
 ```
 
-#### ✅ 推荐做法
+#### PASS: ALWAYS Do This
 ```typescript
 const apiKey = process.env.OPENAI_API_KEY
 const dbUrl = process.env.DATABASE_URL
 
-// 验证机密是否存在
+// Verify secrets exist
 if (!apiKey) {
-  throw new Error('未配置 OPENAI_API_KEY')
+  throw new Error('OPENAI_API_KEY not configured')
 }
 ```
 
-#### 验证步骤
-- [ ] 无硬编码的 API 密钥、令牌（Tokens）或密码
-- [ ] 所有机密均存储在环境变量中
-- [ ] `.env.local` 已包含在 .gitignore 中
-- [ ] Git 历史记录中不包含机密信息
-- [ ] 生产环境机密配置在托管平台（如 Vercel, Railway）
+#### Verification Steps
+- [ ] No hardcoded API keys, tokens, or passwords
+- [ ] All secrets in environment variables
+- [ ] `.env.local` in .gitignore
+- [ ] No secrets in git history
+- [ ] Production secrets in hosting platform (Vercel, Railway)
 
-### 2. 输入验证（Input Validation）
+### 2. Input Validation
 
-#### 始终验证用户输入
+#### Always Validate User Input
 ```typescript
 import { z } from 'zod'
 
-// 定义验证模式（Schema）
+// Define validation schema
 const CreateUserSchema = z.object({
   email: z.string().email(),
   name: z.string().min(1).max(100),
   age: z.number().int().min(0).max(150)
 })
 
-// 在处理前进行验证
+// Validate before processing
 export async function createUser(input: unknown) {
   try {
     const validated = CreateUserSchema.parse(input)
     return await db.users.create(validated)
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return { success: false, errors: error.errors }
+      return { success: false, errors: error.issues }
     }
     throw error
   }
 }
 ```
 
-#### 文件上传验证
+#### File Upload Validation
 ```typescript
 function validateFileUpload(file: File) {
-  // 大小检查（最大 5MB）
+  // Size check (5MB max)
   const maxSize = 5 * 1024 * 1024
   if (file.size > maxSize) {
-    throw new Error('文件过大（最大 5MB）')
+    throw new Error('File too large (max 5MB)')
   }
 
-  // 类型检查
+  // Type check
   const allowedTypes = ['image/jpeg', 'image/png', 'image/gif']
   if (!allowedTypes.includes(file.type)) {
-    throw new Error('无效的文件类型')
+    throw new Error('Invalid file type')
   }
 
-  // 扩展名检查
+  // Extension check
   const allowedExtensions = ['.jpg', '.jpeg', '.png', '.gif']
   const extension = file.name.toLowerCase().match(/\.[^.]+$/)?.[0]
   if (!extension || !allowedExtensions.includes(extension)) {
-    throw new Error('无效的文件扩展名')
+    throw new Error('Invalid file extension')
   }
 
   return true
 }
 ```
 
-#### 验证步骤
-- [ ] 所有用户输入均通过模式（Schemas）验证
-- [ ] 文件上传受到限制（大小、类型、扩展名）
-- [ ] 查询中不直接使用用户输入
-- [ ] 使用白名单验证（而非黑名单）
-- [ ] 错误消息不泄露敏感信息
+#### Verification Steps
+- [ ] All user inputs validated with schemas
+- [ ] File uploads restricted (size, type, extension)
+- [ ] No direct use of user input in queries
+- [ ] Whitelist validation (not blacklist)
+- [ ] Error messages don't leak sensitive info
 
-### 3. SQL 注入防护（SQL Injection Prevention）
+### 3. SQL Injection Prevention
 
-#### ❌ 严禁拼接 SQL
+#### FAIL: NEVER Concatenate SQL
 ```typescript
-// 危险 - 存在 SQL 注入漏洞
+// DANGEROUS - SQL Injection vulnerability
 const query = `SELECT * FROM users WHERE email = '${userEmail}'`
 await db.query(query)
 ```
 
-#### ✅ 始终使用参数化查询
+#### PASS: ALWAYS Use Parameterized Queries
 ```typescript
-// 安全 - 参数化查询
+// Safe - parameterized query
 const { data } = await supabase
   .from('users')
   .select('*')
   .eq('email', userEmail)
 
-// 或使用原始 SQL
+// Or with raw SQL
 await db.query(
   'SELECT * FROM users WHERE email = $1',
   [userEmail]
 )
 ```
 
-#### 验证步骤
-- [ ] 所有数据库查询均使用参数化查询
-- [ ] SQL 中无字符串拼接
-- [ ] 正确使用 ORM 或查询构建器（Query Builder）
-- [ ] Supabase 查询已正确过滤
+#### Verification Steps
+- [ ] All database queries use parameterized queries
+- [ ] No string concatenation in SQL
+- [ ] ORM/query builder used correctly
+- [ ] Supabase queries properly sanitized
 
-### 4. 身份验证与授权（Authentication & Authorization）
+### 4. Authentication & Authorization
 
-#### JWT 令牌处理
+#### JWT Token Handling
 ```typescript
-// ❌ 错误做法：存储在 localStorage 中（易受 XSS 攻击）
+// FAIL: WRONG: localStorage (vulnerable to XSS)
 localStorage.setItem('token', token)
 
-// ✅ 正确做法：使用 httpOnly cookies
+// PASS: CORRECT: httpOnly cookies
 res.setHeader('Set-Cookie',
   `token=${token}; HttpOnly; Secure; SameSite=Strict; Max-Age=3600`)
 ```
 
-#### 授权检查
+#### Authorization Checks
 ```typescript
 export async function deleteUser(userId: string, requesterId: string) {
-  // 务必先验证授权
+  // ALWAYS verify authorization first
   const requester = await db.users.findUnique({
     where: { id: requesterId }
   })
@@ -163,41 +164,41 @@ export async function deleteUser(userId: string, requesterId: string) {
     )
   }
 
-  // 执行删除操作
+  // Proceed with deletion
   await db.users.delete({ where: { id: userId } })
 }
 ```
 
-#### 行级安全性（Supabase Row Level Security）
+#### Row Level Security (Supabase)
 ```sql
--- 在所有表上启用 RLS
+-- Enable RLS on all tables
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 
--- 用户只能查看自己的数据
+-- Users can only view their own data
 CREATE POLICY "Users view own data"
   ON users FOR SELECT
   USING (auth.uid() = id);
 
--- 用户只能更新自己的数据
+-- Users can only update their own data
 CREATE POLICY "Users update own data"
   ON users FOR UPDATE
   USING (auth.uid() = id);
 ```
 
-#### 验证步骤
-- [ ] 令牌存储在 httpOnly cookies 中（而非 localStorage）
-- [ ] 敏感操作前进行授权检查
-- [ ] 在 Supabase 中启用了行级安全性（RLS）
-- [ ] 实现了基于角色的访问控制（RBAC）
-- [ ] 会话管理（Session Management）安全
+#### Verification Steps
+- [ ] Tokens stored in httpOnly cookies (not localStorage)
+- [ ] Authorization checks before sensitive operations
+- [ ] Row Level Security enabled in Supabase
+- [ ] Role-based access control implemented
+- [ ] Session management secure
 
-### 5. XSS 防护（XSS Prevention）
+### 5. XSS Prevention
 
-#### 清理 HTML
+#### Sanitize HTML
 ```typescript
 import DOMPurify from 'isomorphic-dompurify'
 
-// 始终清理用户提供的 HTML
+// ALWAYS sanitize user-provided HTML
 function renderUserContent(html: string) {
   const clean = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: ['b', 'i', 'em', 'strong', 'p'],
@@ -207,7 +208,12 @@ function renderUserContent(html: string) {
 }
 ```
 
-#### 内容安全策略（Content Security Policy）
+#### Content Security Policy
+
+Start strict and loosen only with a documented removal plan. Do not default to
+`'unsafe-inline'` or `'unsafe-eval'`; they neutralize much of CSP's protection
+and should be treated as temporary compatibility debt.
+
 ```typescript
 // next.config.js
 const securityHeaders = [
@@ -215,8 +221,11 @@ const securityHeaders = [
     key: 'Content-Security-Policy',
     value: `
       default-src 'self';
-      script-src 'self' 'unsafe-eval' 'unsafe-inline';
-      style-src 'self' 'unsafe-inline';
+      base-uri 'self';
+      object-src 'none';
+      frame-ancestors 'none';
+      script-src 'self';
+      style-src 'self';
       img-src 'self' data: https:;
       font-src 'self';
       connect-src 'self' https://api.example.com;
@@ -225,15 +234,15 @@ const securityHeaders = [
 ]
 ```
 
-#### 验证步骤
-- [ ] 清理了用户提供的 HTML
-- [ ] 配置了 CSP 响应头
-- [ ] 无未经验证的动态内容渲染
-- [ ] 使用了 React 内置的 XSS 防护机制
+#### Verification Steps
+- [ ] User-provided HTML sanitized
+- [ ] CSP headers configured
+- [ ] No unvalidated dynamic content rendering
+- [ ] React's built-in XSS protection used
 
-### 6. CSRF 防护（CSRF Protection）
+### 6. CSRF Protection
 
-#### CSRF 令牌（Tokens）
+#### CSRF Tokens
 ```typescript
 import { csrf } from '@/lib/csrf'
 
@@ -247,7 +256,7 @@ export async function POST(request: Request) {
     )
   }
 
-  // 处理请求
+  // Process request
 }
 ```
 
@@ -257,61 +266,61 @@ res.setHeader('Set-Cookie',
   `session=${sessionId}; HttpOnly; Secure; SameSite=Strict`)
 ```
 
-#### 验证步骤
-- [ ] 在状态变更操作中使用 CSRF 令牌
-- [ ] 所有 Cookie 均设置 SameSite=Strict
-- [ ] 实现了双重提交 Cookie 模式（Double-submit cookie pattern）
+#### Verification Steps
+- [ ] CSRF tokens on state-changing operations
+- [ ] SameSite=Strict on all cookies
+- [ ] Double-submit cookie pattern implemented
 
-### 7. 速率限制（Rate Limiting）
+### 7. Rate Limiting
 
-#### API 速率限制
+#### API Rate Limiting
 ```typescript
 import rateLimit from 'express-rate-limit'
 
 const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 分钟
-  max: 100, // 每个窗口期最大 100 次请求
-  message: '请求过于频繁'
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // 100 requests per window
+  message: 'Too many requests'
 })
 
-// 应用于路由
+// Apply to routes
 app.use('/api/', limiter)
 ```
 
-#### 高消耗操作
+#### Expensive Operations
 ```typescript
-// 为搜索操作设置更严格的速率限制
+// Aggressive rate limiting for searches
 const searchLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 分钟
-  max: 10, // 每分钟最大 10 次请求
-  message: '搜索请求过于频繁'
+  windowMs: 60 * 1000, // 1 minute
+  max: 10, // 10 requests per minute
+  message: 'Too many search requests'
 })
 
 app.use('/api/search', searchLimiter)
 ```
 
-#### 验证步骤
-- [ ] 所有 API 接口均设置了速率限制
-- [ ] 对高消耗操作设置了更严格的限制
-- [ ] 基于 IP 的速率限制
-- [ ] 基于用户的速率限制（已认证用户）
+#### Verification Steps
+- [ ] Rate limiting on all API endpoints
+- [ ] Stricter limits on expensive operations
+- [ ] IP-based rate limiting
+- [ ] User-based rate limiting (authenticated)
 
-### 8. 敏感数据泄露（Sensitive Data Exposure）
+### 8. Sensitive Data Exposure
 
-#### 日志记录
+#### Logging
 ```typescript
-// ❌ 错误做法：记录敏感数据
+// FAIL: WRONG: Logging sensitive data
 console.log('User login:', { email, password })
 console.log('Payment:', { cardNumber, cvv })
 
-// ✅ 正确做法：屏蔽敏感数据
+// PASS: CORRECT: Redact sensitive data
 console.log('User login:', { email, userId })
 console.log('Payment:', { last4: card.last4, userId })
 ```
 
-#### 错误消息
+#### Error Messages
 ```typescript
-// ❌ 错误做法：泄露内部细节
+// FAIL: WRONG: Exposing internal details
 catch (error) {
   return NextResponse.json(
     { error: error.message, stack: error.stack },
@@ -319,25 +328,25 @@ catch (error) {
   )
 }
 
-// ✅ 正确做法：通用的错误消息
+// PASS: CORRECT: Generic error messages
 catch (error) {
   console.error('Internal error:', error)
   return NextResponse.json(
-    { error: '发生错误，请稍后重试。' },
+    { error: 'An error occurred. Please try again.' },
     { status: 500 }
   )
 }
 ```
 
-#### 验证步骤
-- [ ] 日志中不包含密码、令牌或机密
-- [ ] 向用户展示通用的错误消息
-- [ ] 详细错误仅记录在服务器日志中
-- [ ] 不向用户暴露堆栈轨迹（Stack traces）
+#### Verification Steps
+- [ ] No passwords, tokens, or secrets in logs
+- [ ] Error messages generic for users
+- [ ] Detailed errors only in server logs
+- [ ] No stack traces exposed to users
 
-### 9. 区块链安全 (Solana)（Blockchain Security）
+### 9. Blockchain Security (Solana)
 
-#### 钱包验证
+#### Wallet Verification
 ```typescript
 import { verify } from '@solana/web3.js'
 
@@ -359,88 +368,88 @@ async function verifyWalletOwnership(
 }
 ```
 
-#### 交易验证
+#### Transaction Verification
 ```typescript
 async function verifyTransaction(transaction: Transaction) {
-  // 验证收款人
+  // Verify recipient
   if (transaction.to !== expectedRecipient) {
-    throw new Error('无效的收款人')
+    throw new Error('Invalid recipient')
   }
 
-  // 验证金额
+  // Verify amount
   if (transaction.amount > maxAmount) {
-    throw new Error('金额超出限制')
+    throw new Error('Amount exceeds limit')
   }
 
-  // 验证用户余额充足
+  // Verify user has sufficient balance
   const balance = await getBalance(transaction.from)
   if (balance < transaction.amount) {
-    throw new Error('余额不足')
+    throw new Error('Insufficient balance')
   }
 
   return true
 }
 ```
 
-#### 验证步骤
-- [ ] 已验证钱包签名
-- [ ] 已校验交易详情
-- [ ] 交易前进行余额检查
-- [ ] 不存在盲签（Blind transaction signing）行为
+#### Verification Steps
+- [ ] Wallet signatures verified
+- [ ] Transaction details validated
+- [ ] Balance checks before transactions
+- [ ] No blind transaction signing
 
-### 10. 依赖项安全（Dependency Security）
+### 10. Dependency Security
 
-#### 定期更新
+#### Regular Updates
 ```bash
-# 检查漏洞
+# Check for vulnerabilities
 npm audit
 
-# 自动修复可修复的问题
+# Fix automatically fixable issues
 npm audit fix
 
-# 更新依赖
+# Update dependencies
 npm update
 
-# 检查过期的包
+# Check for outdated packages
 npm outdated
 ```
 
-#### 锁定文件
+#### Lock Files
 ```bash
-# 务必提交锁定文件
+# ALWAYS commit lock files
 git add package-lock.json
 
-# 在 CI/CD 中使用以确保可重现的构建
-npm ci  # 而不是 npm install
+# Use in CI/CD for reproducible builds
+npm ci  # Instead of npm install
 ```
 
-#### 验证步骤
-- [ ] 依赖项保持最新
-- [ ] 无已知漏洞（npm audit clean）
-- [ ] 已提交锁定文件
-- [ ] 在 GitHub 上启用了 Dependabot
-- [ ] 定期进行安全更新
+#### Verification Steps
+- [ ] Dependencies up to date
+- [ ] No known vulnerabilities (npm audit clean)
+- [ ] Lock files committed
+- [ ] Dependabot enabled on GitHub
+- [ ] Regular security updates
 
-## 安全测试（Security Testing）
+## Security Testing
 
-### 自动化安全测试
+### Automated Security Tests
 ```typescript
-// 测试身份验证
-test('需要身份验证', async () => {
+// Test authentication
+test('requires authentication', async () => {
   const response = await fetch('/api/protected')
   expect(response.status).toBe(401)
 })
 
-// 测试授权
-test('需要管理员角色', async () => {
+// Test authorization
+test('requires admin role', async () => {
   const response = await fetch('/api/admin', {
     headers: { Authorization: `Bearer ${userToken}` }
   })
   expect(response.status).toBe(403)
 })
 
-// 测试输入验证
-test('拒绝无效输入', async () => {
+// Test input validation
+test('rejects invalid input', async () => {
   const response = await fetch('/api/users', {
     method: 'POST',
     body: JSON.stringify({ email: 'not-an-email' })
@@ -448,8 +457,8 @@ test('拒绝无效输入', async () => {
   expect(response.status).toBe(400)
 })
 
-// 测试速率限制
-test('执行速率限制', async () => {
+// Test rate limiting
+test('enforces rate limits', async () => {
   const requests = Array(101).fill(null).map(() =>
     fetch('/api/endpoint')
   )
@@ -461,35 +470,35 @@ test('执行速率限制', async () => {
 })
 ```
 
-## 部署前安全自查清单
+## Pre-Deployment Security Checklist
 
-在任何生产环境部署之前：
+Before ANY production deployment:
 
-- [ ] **机密 (Secrets)**: 无硬编码机密，全部在环境变量中
-- [ ] **输入验证 (Input Validation)**: 所有用户输入均已验证
-- [ ] **SQL 注入 (SQL Injection)**: 所有查询均已参数化
-- [ ] **XSS**: 用户内容已清理
-- [ ] **CSRF**: 已启用防护
-- [ ] **身份验证 (Authentication)**: 正确的令牌处理
-- [ ] **授权 (Authorization)**: 角色检查已就绪
-- [ ] **速率限制 (Rate Limiting)**: 在所有接口上均已启用
-- [ ] **HTTPS**: 在生产环境中强制执行
-- [ ] **安全响应头 (Security Headers)**: 已配置 CSP, X-Frame-Options
-- [ ] **错误处理 (Error Handling)**: 错误中不包含敏感数据
-- [ ] **日志记录 (Logging)**: 日志中不包含敏感数据
-- [ ] **依赖项 (Dependencies)**: 保持最新，无已知漏洞
-- [ ] **行级安全性 (Row Level Security)**: 在 Supabase 中已启用
-- [ ] **CORS**: 已正确配置
-- [ ] **文件上传 (File Uploads)**: 已验证（大小、类型）
-- [ ] **钱包签名 (Wallet Signatures)**: 已验证（如果是区块链项目）
+- [ ] **Secrets**: No hardcoded secrets, all in env vars
+- [ ] **Input Validation**: All user inputs validated
+- [ ] **SQL Injection**: All queries parameterized
+- [ ] **XSS**: User content sanitized
+- [ ] **CSRF**: Protection enabled
+- [ ] **Authentication**: Proper token handling
+- [ ] **Authorization**: Role checks in place
+- [ ] **Rate Limiting**: Enabled on all endpoints
+- [ ] **HTTPS**: Enforced in production
+- [ ] **Security Headers**: CSP, X-Frame-Options configured
+- [ ] **Error Handling**: No sensitive data in errors
+- [ ] **Logging**: No sensitive data logged
+- [ ] **Dependencies**: Up to date, no vulnerabilities
+- [ ] **Row Level Security**: Enabled in Supabase
+- [ ] **CORS**: Properly configured
+- [ ] **File Uploads**: Validated (size, type)
+- [ ] **Wallet Signatures**: Verified (if blockchain)
 
-## 资源
+## Resources
 
 - [OWASP Top 10](https://owasp.org/www-project-top-ten/)
-- [Next.js 安全指南](https://nextjs.org/docs/security)
-- [Supabase 安全指南](https://supabase.com/docs/guides/auth)
+- [Next.js Security](https://nextjs.org/docs/security)
+- [Supabase Security](https://supabase.com/docs/guides/auth)
 - [Web Security Academy](https://portswigger.net/web-security)
 
 ---
 
-**请记住**：安全不是可选项。一个漏洞就可能破坏整个平台。如有疑虑，请宁可保守。
+**Remember**: Security is not optional. One vulnerability can compromise the entire platform. When in doubt, err on the side of caution.
